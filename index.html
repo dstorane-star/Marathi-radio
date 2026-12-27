@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>मराठी व हिंदी लाईव्ह FM रेडिओ</title>
+<style>
+  :root {
+    --bg: #eef2f6;
+    --card: rgba(255, 255, 255, 0.94);
+    --text: #0f172a;
+    --muted: #64748b;
+    --primary: #e11d48;
+    --primary-grad: linear-gradient(135deg, #f43f5e 0%, #be123c 100%);
+    --accent: #2563eb;
+    --border: rgba(15, 23, 42, 0.08);
+    --player-grad: linear-gradient(145deg, #0f172a 0%, #1e1b4b 55%, #31102f 100%);
+    --shadow: 0 8px 24px rgba(15, 23, 42, 0.07);
+    --font-scale: 1;
+  }
+  [data-theme="dark"] {
+    --bg: #020617;
+    --card: rgba(30, 41, 59, 0.8);
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --primary: #fb7185;
+    --primary-grad: linear-gradient(135deg, #fb7185 0%, #e11d48 100%);
+    --accent: #60a5fa;
+    --border: rgba(255, 255, 255, 0.08);
+    --player-grad: linear-gradient(145deg, #020617 0%, #172554 55%, #3b0764 100%);
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: calc(15px * var(--font-scale));
+    line-height: 1.5;
+    padding-bottom: 90px;
+    transition: background 0.25s, color 0.25s;
+  }
+
+  /* Header */
+  header {
+    background: var(--card);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.05em; }
+  .brand-icon {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: var(--primary-grad); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 12px rgba(225, 29, 72, 0.35);
+  }
+  .header-actions { display: flex; align-items: center; gap: 6px; }
+  .icon-btn {
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 6px 10px; font-size: 0.82em; font-weight: 700;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .icon-btn.add-btn {
+    background: var(--primary-grad); color: #fff; border: none;
+    width: 34px; height: 34px; font-size: 1.2em; padding: 0;
+    box-shadow: 0 4px 12px rgba(225, 29, 72, 0.3);
+  }
+  .icon-btn:active { transform: scale(0.94); }
+
+  .container { max-width: 720px; margin: 0 auto; padding: 14px; }
+
+  /* Player Card */
+  .player-box {
+    background: var(--player-grad);
+    color: #fff;
+    border-radius: 22px;
+    padding: 18px;
+    margin-bottom: 14px;
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.32);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .tuner-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .freq-display {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 1.6em; font-weight: 800; color: #38bdf8;
+    text-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+    letter-spacing: 1px;
+  }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 0.75em; font-weight: 600;
+    background: rgba(255,255,255,0.12);
+    padding: 4px 10px; border-radius: 99px;
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+  .eq-bars { display: inline-flex; gap: 2px; align-items: flex-end; height: 12px; }
+  .eq-bars span { width: 2.5px; height: 4px; background: #38bdf8; border-radius: 2px; }
+  .eq-bars.active span { animation: eq 0.8s ease-in-out infinite alternate; }
+  .eq-bars.active span:nth-child(2) { animation-delay: 0.2s; }
+  .eq-bars.active span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes eq { from { height: 3px; } to { height: 12px; } }
+
+  .now-playing { font-size: 1.05em; font-weight: 700; margin-bottom: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tuner-scale { height: 6px; background: rgba(255,255,255,0.15); border-radius: 99px; position: relative; margin-bottom: 16px; }
+  .tuner-needle {
+    position: absolute; top: -5px; width: 5px; height: 16px;
+    background: #fb7185; border-radius: 99px; left: 30%;
+    box-shadow: 0 0 10px #fb7185;
+    transition: left 0.45s cubic-bezier(.22,.61,.36,1);
+  }
+  .controls { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .ctrl-group { display: flex; gap: 8px; align-items: center; }
+  .btn-play {
+    background: var(--primary-grad); color: #fff; border: none;
+    border-radius: 12px; padding: 10px 20px; font-weight: 700; font-size: 0.92em;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    box-shadow: 0 6px 16px rgba(225, 29, 72, 0.4);
+  }
+  .btn-sec {
+    background: rgba(255,255,255,0.12); color: #fff;
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 12px; padding: 9px 13px; font-size: 0.85em; font-weight: 600; cursor: pointer;
+  }
+  .btn-sec:active, .btn-play:active { transform: scale(0.96); }
+
+  .error-msg {
+    margin-top: 12px; background: rgba(225, 29, 72, 0.22);
+    border: 1px solid rgba(251, 113, 133, 0.45); color: #ffe4e6;
+    padding: 8px 12px; border-radius: 10px; font-size: 0.82em;
+    display: none; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .error-msg.show { display: flex; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 8px; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    background: var(--card); color: var(--text); border: 1px solid var(--border);
+    padding: 8px 15px; border-radius: 99px; font-size: 0.85em; font-weight: 700;
+    white-space: nowrap; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+  }
+  .tab.active {
+    background: var(--primary-grad); color: #fff; border-color: transparent;
+    box-shadow: 0 4px 12px rgba(225, 29, 72, 0.28);
+  }
+
+  /* Search & Quick Chips */
+  .search-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .search-row input {
+    flex: 1; background: var(--card); color: var(--text);
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 10px 14px; font-size: 0.9em; outline: none;
+  }
+  .btn-primary {
+    background: var(--accent); color: #fff; border: none;
+    border-radius: 12px; padding: 10px 16px; font-weight: 700; cursor: pointer;
+  }
+  .chips-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 6px; scrollbar-width: none; }
+  .chips-row::-webkit-scrollbar { display: none; }
+  .chip {
+    background: var(--card); color: var(--muted); border: 1px solid var(--border);
+    padding: 4px 11px; border-radius: 99px; font-size: 0.78em; font-weight: 600;
+    white-space: nowrap; cursor: pointer;
+  }
+  .chip:active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .result-info { font-size: 0.78em; color: var(--muted); margin-bottom: 8px; padding-left: 4px; font-weight: 600; }
+
+  /* Channel Cards */
+  .channel-list { display: grid; gap: 9px; }
+  .channel-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 12px 14px;
+    display: flex; align-items: center; gap: 12px;
+    cursor: pointer; box-shadow: var(--shadow);
+    transition: transform 0.12s, border-color 0.2s;
+  }
+  .channel-card:active { transform: scale(0.985); }
+  .channel-card.playing {
+    border: 1.5px solid var(--primary);
+    box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.14);
+  }
+  .ch-avatar {
+    width: 42px; height: 42px; border-radius: 12px;
+    background: rgba(37, 99, 235, 0.12); color: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.2em; flex-shrink: 0;
+  }
+  .ch-info { flex: 1; min-width: 0; }
+  .ch-title { font-weight: 700; font-size: 0.95em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ch-meta { font-size: 0.76em; color: var(--muted); display: flex; gap: 8px; align-items: center; margin-top: 2px; }
+  .badge { font-size: 0.68em; padding: 2px 6px; border-radius: 6px; font-weight: 800; background: rgba(37,99,235,0.12); color: var(--accent); }
+  .fav-btn {
+    background: var(--bg); border: 1px solid var(--border);
+    width: 36px; height: 36px; border-radius: 10px;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 1.05em; flex-shrink: 0;
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(4px); z-index: 50;
+    align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--card); color: var(--text); width: 100%; max-width: 420px;
+    border-radius: 20px; padding: 20px; border: 1px solid var(--border);
+  }
+  .modal h3 { margin-bottom: 14px; font-size: 1.1em; }
+  .form-group { margin-bottom: 12px; }
+  .form-group label { display: block; font-size: 0.82em; font-weight: 700; margin-bottom: 4px; color: var(--muted); }
+  .form-group input {
+    width: 100%; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 0.9em;
+  }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .empty-state { text-align: center; padding: 34px 16px; color: var(--muted); font-size: 0.92em; }
+</style>
+</head>
+<body data-theme="light">
+
+<header>
+  <div class="brand">
+    <div class="brand-icon">📻</div>
+    <span>मराठी व हिंदी FM रेडिओ</span>
+  </div>
+  <div class="header-actions">
+    <button class="icon-btn" onclick="changeFont(-0.1)" title="अक्षरे लहान करा">A-</button>
+    <button class="icon-btn" onclick="changeFont(0.1)" title="अक्षरे मोठी करा">A+</button>
+    <button class="icon-btn" onclick="toggleTheme()" id="themeBtn" title="डे/नाईट मोड">🌙</button>
+    <button class="icon-btn add-btn" onclick="openModal()" title="नवीन चॅनेल जोडा">+</button>
+  </div>
+</header>
+
+<div class="container">
+  <div class="player-box">
+    <div class="tuner-top">
+      <div class="freq-display" id="freqDisplay">98.3 MHz</div>
+      <div class="status-pill">
+        <div class="eq-bars" id="eqBars"><span></span><span></span><span></span></div>
+        <span id="statusBadge">तयार आहे</span>
+      </div>
+    </div>
+    <div class="now-playing" id="nowPlaying">कोणतेही चॅनेल निवडलेले नाही</div>
+    <div class="tuner-scale"><div class="tuner-needle" id="needle"></div></div>
+
+    <div class="controls">
+      <div class="ctrl-group">
+        <button class="btn-sec" onclick="playPrev()">⏮ मागील</button>
+        <button class="btn-play" id="mainPlayBtn" onclick="togglePlay()">▶ चालू करा</button>
+        <button class="btn-sec" onclick="playNext()">पुढील ⏭</button>
+      </div>
+      <button class="btn-sec" id="nowFavBtn" onclick="toggleCurrentFav()">♡ सेव्ह करा</button>
+    </div>
+
+    <div class="error-msg" id="errorBox">
+      <span id="errorText">ही रेडिओ लिंक बंद आहे किंवा ब्लॉक आहे.</span>
+      <button class="btn-sec" onclick="playNext()" style="padding:4px 10px;">पुढील लावा</button>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('marathi', this)">मराठी</button>
+    <button class="tab" onclick="switchTab('hindi', this)">हिंदी</button>
+    <button class="tab" onclick="switchTab('devotional', this)">भक्तीगीते</button>
+    <button class="tab" onclick="switchTab('all', this)">सर्व भारत</button>
+    <button class="tab" onclick="switchTab('favorites', this)">❤️ आवडते (<span id="favCount">0</span>)</button>
+  </div>
+
+  <!-- Search Bar -->
+  <div class="search-row">
+    <input type="text" id="searchInput" placeholder="स्टेशन शोधा (उदा. Akashvani, Rainbow, Mirchi, Pune)..." onkeydown="if(event.key==='Enter') doSearch()">
+    <button class="btn-primary" onclick="doSearch()">शोधा</button>
+    <button class="icon-btn" onclick="reloadCurrentTab()" title="पुन्हा स्कॅन करा">🔄</button>
+  </div>
+
+  <!-- Quick Search Chips -->
+  <div class="chips-row">
+    <button class="chip" onclick="quickSearch('akashvani')">आकाशवाणी (AIR)</button>
+    <button class="chip" onclick="quickSearch('vividh bharati')">विविध भारती</button>
+    <button class="chip" onclick="quickSearch('rainbow')">FM Rainbow</button>
+    <button class="chip" onclick="quickSearch('fm gold')">FM Gold</button>
+    <button class="chip" onclick="quickSearch('pune')">पुणे</button>
+    <button class="chip" onclick="quickSearch('mumbai')">मुंबई</button>
+    <button class="chip" onclick="quickSearch('bollywood')">बॉलीवूड</button>
+    <button class="chip" onclick="quickSearch('old')">जुनी गाणी</button>
+  </div>
+
+  <div class="result-info" id="resultInfo"></div>
+  <div class="channel-list" id="channelList"></div>
+</div>
+
+<!-- Add Custom Channel Modal -->
+<div class="modal-backdrop" id="addModal">
+  <div class="modal">
+    <h3>नवीन रेडिओ चॅनेल जोडा</h3>
+    <div class="form-group">
+      <label>चॅनेलचे नाव</label>
+      <input type="text" id="cName" placeholder="उदा. माझे मराठी रेडिओ">
+    </div>
+    <div class="form-group">
+      <label>स्ट्रीम लिंक (HTTPS URL)</label>
+      <input type="url" id="cUrl" placeholder="https://.../stream.mp3 किंवा .m3u8">
+    </div>
+    <div class="form-group">
+      <label>फ्रिक्वेन्सी (ऐच्छिक)</label>
+      <input type="text" id="cFreq" placeholder="उदा. 98.3 MHz">
+    </div>
+    <div class="modal-actions">
+      <button class="icon-btn" onclick="closeModal()">रद्द करा</button>
+      <button class="btn-primary" onclick="saveCustomChannel()">सेव्ह करा</button>
+    </div>
+  </div>
+</div>
+
+<audio id="audioPlayer" preload="none"></audio>
+
+<script>
+  const API_SERVERS = [
+    'https://de1.api.radio-browser.info',
+    'https://at1.api.radio-browser.info',
+    'https://nl1.api.radio-browser.info'
+  ];
+
+  let currentTab = 'marathi';
+  let currentList = [];
+  let currentChannel = null;
+  let isPlaying = false;
+  let wakeLock = null;
+  let fontScale = parseFloat(localStorage.getItem('fm_font_scale') || '1');
+  let favorites = JSON.parse(localStorage.getItem('fm_favs') || '[]');
+  let customChannels = JSON.parse(localStorage.getItem('fm_custom') || '[]');
+
+  const audioEl = document.getElementById('audioPlayer');
+  const listEl = document.getElementById('channelList');
+  const eqBars = document.getElementById('eqBars');
+  const resultInfo = document.getElementById('resultInfo');
+
+  document.documentElement.style.setProperty('--font-scale', fontScale);
+  const savedTheme = localStorage.getItem('fm_theme') || 'light';
+  document.body.setAttribute('data-theme', savedTheme);
+  document.getElementById('themeBtn').textContent = savedTheme === 'dark' ? '☀️' : '🌙';
+
+  function toggleTheme() {
+    const next = document.body.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.body.setAttribute('data-theme', next);
+    localStorage.setItem('fm_theme', next);
+    document.getElementById('themeBtn').textContent = next === 'dark' ? '☀️' : '🌙';
+  }
+
+  function changeFont(delta) {
+    fontScale = Math.min(1.4, Math.max(0.85, fontScale + delta));
+    document.documentElement.style.setProperty('--font-scale', fontScale);
+    localStorage.setItem('fm_font_scale', fontScale);
+  }
+
+  function updateFavCount() { document.getElementById('favCount').textContent = favorites.length; }
+  function isFav(id) { return favorites.some(c => c.id === id); }
+
+  function toggleFav(channel, e) {
+    if (e) e.stopPropagation();
+    const idx = favorites.findIndex(c => c.id === channel.id);
+    if (idx > -1) favorites.splice(idx, 1);
+    else favorites.unshift(channel);
+    localStorage.setItem('fm_favs', JSON.stringify(favorites));
+    updateFavCount();
+    renderList(currentTab === 'favorites' ? favorites : currentList);
+    updateNowFavBtn();
+  }
+
+  function toggleCurrentFav() { if (currentChannel) toggleFav(currentChannel); }
+
+  function updateNowFavBtn() {
+    const btn = document.getElementById('nowFavBtn');
+    if (currentChannel && isFav(currentChannel.id)) {
+      btn.textContent = '❤️ सेव्ह आहे';
+      btn.style.color = '#fda4af';
+    } else {
+      btn.textContent = '♡ सेव्ह करा';
+      btn.style.color = '#fff';
+    }
+  }
+
+  // Wake Lock API (स्क्रीन लॉक असताना ऑडिओ तुटू नये म्हणून)
+  async function requestWakeLock() {
+    try {
+      if ('wakeLock' in navigator) {
+        wakeLock = await navigator.wakeLock.request('screen');
+      }
+    } catch (err) {}
+  }
+
+  // Media Session API for Screen-Off Playback
+  function updateMediaSession(ch) {
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: ch.name,
+        artist: 'मराठी व हिंदी लाईव्ह FM रेडिओ',
+        album: ch.freq || 'FM Live'
+      });
+      navigator.mediaSession.setActionHandler('play', () => playChannel(currentChannel));
+      navigator.mediaSession.setActionHandler('pause', () => stopAudio());
+      navigator.mediaSession.setActionHandler('nexttrack', () => playNext());
+      navigator.mediaSession.setActionHandler('previoustrack', () => playPrev());
+    }
+  }
+
+  function stopAudio() {
+    audioEl.pause();
+    audioEl.src = '';
+    eqBars.classList.remove('active');
+    isPlaying = false;
+    document.getElementById('mainPlayBtn').textContent = '▶ चालू करा';
+    document.getElementById('statusBadge').textContent = 'बंद आहे';
+  }
+
+  function showError(msg) {
+    document.getElementById('errorText').textContent = msg;
+    document.getElementById('errorBox').classList.add('show');
+    document.getElementById('statusBadge').textContent = 'एरर';
+    eqBars.classList.remove('active');
+  }
+
+  function hideError() { document.getElementById('errorBox').classList.remove('show'); }
+
+  function playChannel(ch) {
+    if (!ch) return;
+    stopAudio();
+    hideError();
+    currentChannel = ch;
+    document.getElementById('nowPlaying').textContent = ch.name;
+    document.getElementById('freqDisplay').textContent = ch.freq || 'FM LIVE';
+    document.getElementById('needle').style.left = (Math.floor(Math.random() * 78) + 10) + '%';
+    document.getElementById('statusBadge').textContent = 'लोड होत आहे...';
+    document.getElementById('mainPlayBtn').textContent = '⏸ थांबवा';
+    isPlaying = true;
+    updateNowFavBtn();
+    updateMediaSession(ch);
+    requestWakeLock();
+    renderList(currentList);
+
+    audioEl.src = ch.url;
+    audioEl.play().then(() => {
+      document.getElementById('statusBadge').textContent = 'लाईव्ह चालू';
+      eqBars.classList.add('active');
+    }).catch(() => {
+      showError('ही रेडिओ लिंक बंद आहे किंवा ब्लॉक आहे. पुढील चॅनेल लावा.');
+    });
+  }
+
+  audioEl.addEventListener('error', () => {
+    if (isPlaying) showError('ऑडिओ स्ट्रीम सुरू होताना एरर आला. पुढील चॅनेल दाबा.');
+  });
+
+  // Auto-Reconnect on stall
+  audioEl.addEventListener('stalled', () => {
+    if (isPlaying && currentChannel) {
+      setTimeout(() => {
+        if (isPlaying) {
+          audioEl.load();
+          audioEl.play().catch(() => {});
+        }
+      }, 3000);
+    }
+  });
+
+  // Keep-Alive check every 25 seconds
+  setInterval(() => {
+    if (isPlaying && currentChannel && audioEl.paused) {
+      audioEl.play().catch(() => {});
+    }
+  }, 25000);
+
+  function togglePlay() {
+    if (isPlaying) stopAudio();
+    else if (currentChannel) playChannel(currentChannel);
+    else if (currentList.length) playChannel(currentList[0]);
+  }
+
+  function playNext() {
+    if (!currentList.length) return;
+    const idx = currentList.findIndex(c => c.id === currentChannel?.id);
+    playChannel(currentList[(idx + 1) % currentList.length]);
+  }
+
+  function playPrev() {
+    if (!currentList.length) return;
+    const idx = currentList.findIndex(c => c.id === currentChannel?.id);
+    playChannel(currentList[(idx - 1 + currentList.length) % currentList.length]);
+  }
+
+  function renderList(items) {
+    resultInfo.textContent = items.length ? `एकूण ${items.length} रेडिओ चॅनेल्स सापडले` : '';
+    if (!items.length) {
+      listEl.innerHTML = `<div class="empty-state">कोणतेही चॅनेल सापडले नाही. दुसरे नाव सर्च करा किंवा '+' वरून स्वतःची लिंक जोडा.</div>`;
+      return;
+    }
+    listEl.innerHTML = '';
+    items.forEach(ch => {
+      const card = document.createElement('div');
+      card.className = 'channel-card' + (currentChannel?.id === ch.id ? ' playing' : '');
+      card.onclick = () => playChannel(ch);
+      card.innerHTML = `
+        <div class="ch-avatar">🎵</div>
+        <div class="ch-info">
+          <div class="ch-title">${ch.name}</div>
+          <div class="ch-meta">
+            <span class="badge">LIVE</span>
+            <span>${ch.freq || 'FM'}</span>
+            ${ch.tags ? `<span>• ${ch.tags}</span>` : ''}
+          </div>
+        </div>
+        <button class="fav-btn" title="आवडते">${isFav(ch.id) ? '❤️' : '🤍'}</button>
+      `;
+      card.querySelector('.fav-btn').onclick = (e) => toggleFav(ch, e);
+      listEl.appendChild(card);
+    });
+  }
+
+  // Deep Search: Name + Tag + Language + Countrycode India fallback
+  async function deepFetchRadio(query, mode = 'search') {
+    listEl.innerHTML = `<div class="empty-state">जास्तीत जास्त लाईव्ह रेडिओ चॅनेल्स स्कॅन होत आहेत...</div>`;
+    resultInfo.textContent = '';
+
+    for (const srv of API_SERVERS) {
+      try {
+        let urls = [];
+        if (mode === 'all') {
+          urls = [`${srv}/json/stations/bycountrycodeexact/IN?limit=100&hidebroken=true&order=votes&reverse=true`];
+        } else {
+          const enc = encodeURIComponent(query);
+          urls = [
+            `${srv}/json/stations/search?name=${enc}&limit=60&hidebroken=true&order=votes&reverse=true`,
+            `${srv}/json/stations/search?tag=${enc}&limit=60&hidebroken=true&order=votes&reverse=true`,
+            `${srv}/json/stations/search?language=${enc}&limit=60&hidebroken=true&order=votes&reverse=true`
+          ];
+        }
+
+        const results = await Promise.all(urls.map(u => fetch(u).then(r => r.ok ? r.json() : []).catch(() => [])));
+        const seen = new Set();
+        const combined = [];
+
+        results.flat().forEach(s => {
+          if (s.url_resolved && s.url_resolved.startsWith('https://') && !seen.has(s.stationuuid)) {
+            seen.add(s.stationuuid);
+            combined.push({
+              id: 'rb-' + s.stationuuid,
+              name: (s.name || 'Unknown FM').trim(),
+              url: s.url_resolved,
+              freq: s.bitrate ? s.bitrate + ' kbps' : 'FM LIVE',
+              tags: (s.language || s.country || '').slice(0, 15)
+            });
+          }
+        });
+
+        if (combined.length) return combined;
+      } catch (e) {}
+    }
+    return [];
+  }
+
+  // मराठीचे जास्तीत जास्त चॅनेल्स एकाच वेळी शोधण्यासाठी
+  async function fetchMaxMarathi() {
+    listEl.innerHTML = `<div class="empty-state">संपूर्ण महाराष्ट्रातील जास्तीत जास्त मराठी चॅनेल्स लोड होत आहेत...</div>`;
+    resultInfo.textContent = '';
+
+    const keywords = [
+      'marathi', 'akashvani', 'mumbai', 'pune', 'nagpur',
+      'nashik', 'kolhapur', 'maharashtra', 'abhang', 'vividh'
+    ];
+
+    for (const srv of API_SERVERS) {
+      try {
+        const urls = [
+          `${srv}/json/stations/search?language=marathi&limit=100&hidebroken=true&order=votes&reverse=true`,
+          `${srv}/json/stations/search?tag=marathi&limit=100&hidebroken=true&order=votes&reverse=true`
+        ];
+        keywords.forEach(k => {
+          urls.push(`${srv}/json/stations/search?name=${encodeURIComponent(k)}&limit=50&hidebroken=true&order=votes&reverse=true`);
+        });
+
+        const results = await Promise.all(
+          urls.map(u => fetch(u).then(r => r.ok ? r.json() : []).catch(() => []))
+        );
+
+        const seen = new Set();
+        const combined = [];
+
+        results.flat().forEach(s => {
+          if (s.url_resolved && s.url_resolved.startsWith('https://') && !seen.has(s.stationuuid)) {
+            seen.add(s.stationuuid);
+            combined.push({
+              id: 'rb-' + s.stationuuid,
+              name: (s.name || 'Marathi FM').trim(),
+              url: s.url_resolved,
+              freq: s.bitrate ? s.bitrate + ' kbps' : 'FM LIVE',
+              tags: (s.language || s.state || 'Marathi').slice(0, 15)
+            });
+          }
+        });
+
+        if (combined.length) return combined;
+      } catch (e) {}
+    }
+    return [];
+  }
+
+  async function switchTab(tab, btn) {
+    currentTab = tab;
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    hideError();
+
+    if (tab === 'favorites') {
+      currentList = favorites;
+      renderList(currentList);
+    } else if (tab === 'all') {
+      const fetched = await deepFetchRadio('', 'all');
+      currentList = [...customChannels, ...fetched];
+      renderList(currentList);
+    } else if (tab === 'marathi') {
+      const fetched = await fetchMaxMarathi();
+      currentList = [...customChannels, ...fetched];
+      renderList(currentList);
+    } else {
+      const q = tab === 'hindi' ? 'hindi' : 'bhakti';
+      const fetched = await deepFetchRadio(q, 'search');
+      currentList = [...customChannels, ...fetched];
+      renderList(currentList);
+    }
+  }
+
+  function reloadCurrentTab() {
+    switchTab(currentTab, document.querySelector('.tab.active'));
+  }
+
+  async function doSearch() {
+    const q = document.getElementById('searchInput').value.trim();
+    if (!q) return reloadCurrentTab();
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    const res = await deepFetchRadio(q, 'search');
+    currentList = res;
+    renderList(res);
+  }
+
+  function quickSearch(term) {
+    document.getElementById('searchInput').value = term;
+    doSearch();
+  }
+
+  function openModal() { document.getElementById('addModal').classList.add('open'); }
+  function closeModal() { document.getElementById('addModal').classList.remove('open'); }
+
+  function saveCustomChannel() {
+    const name = document.getElementById('cName').value.trim();
+    const url = document.getElementById('cUrl').value.trim();
+    const freq = document.getElementById('cFreq').value.trim() || 'Custom FM';
+    if (!name || !url) return alert('कृपया चॅनेलचे नाव आणि लिंक दोन्ही भरा.');
+    const ch = { id: 'custom-' + Date.now(), name, url, freq, tags: 'Custom' };
+    customChannels.unshift(ch);
+    localStorage.setItem('fm_custom', JSON.stringify(customChannels));
+    closeModal();
+    document.getElementById('cName').value = '';
+    document.getElementById('cUrl').value = '';
+    document.getElementById('cFreq').value = '';
+    reloadCurrentTab();
+  }
+
+  updateFavCount();
+  switchTab('marathi', document.querySelector('.tab.active'));
+</script>
+</body>
+</html>

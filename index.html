@@ -334,6 +334,15 @@
     'https://nl1.api.radio-browser.info'
   ];
 
+  // नोटिफिकेशन बारमध्ये दिसण्यासाठी इनबिल्ट SVG आयकॉन (डेटा-URI)
+  const RADIO_ARTWORK = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">' +
+    '<rect width="512" height="512" rx="96" fill="#e11d48"/>' +
+    '<circle cx="256" cy="256" r="140" fill="none" stroke="#ffffff" stroke-width="28"/>' +
+    '<circle cx="256" cy="256" r="56" fill="#ffffff"/>' +
+    '</svg>'
+  );
+
   let currentTab = 'marathi';
   let currentList = [];
   let currentChannel = null;
@@ -393,7 +402,7 @@
     }
   }
 
-  // Wake Lock API (स्क्रीन लॉक असताना ऑडिओ तुटू नये म्हणून)
+  // Wake Lock API
   async function requestWakeLock() {
     try {
       if ('wakeLock' in navigator) {
@@ -402,18 +411,25 @@
     } catch (err) {}
   }
 
-  // Media Session API for Screen-Off Playback
-  function updateMediaSession(ch) {
+  // सुधारित Media Session API (playbackState आणि Artwork सह)
+  function updateMediaSession(ch, state = 'playing') {
     if ('mediaSession' in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: ch.name,
         artist: 'मराठी व हिंदी लाईव्ह FM रेडिओ',
-        album: ch.freq || 'FM Live'
+        album: ch.freq || 'FM Live',
+        artwork: [
+          { src: RADIO_ARTWORK, sizes: '512x512', type: 'image/svg+xml' }
+        ]
       });
-      navigator.mediaSession.setActionHandler('play', () => playChannel(currentChannel));
-      navigator.mediaSession.setActionHandler('pause', () => stopAudio());
-      navigator.mediaSession.setActionHandler('nexttrack', () => playNext());
-      navigator.mediaSession.setActionHandler('previoustrack', () => playPrev());
+      navigator.mediaSession.playbackState = state;
+      try {
+        navigator.mediaSession.setActionHandler('play', () => playChannel(currentChannel));
+        navigator.mediaSession.setActionHandler('pause', () => stopAudio());
+        navigator.mediaSession.setActionHandler('stop', () => stopAudio());
+        navigator.mediaSession.setActionHandler('nexttrack', () => playNext());
+        navigator.mediaSession.setActionHandler('previoustrack', () => playPrev());
+      } catch (e) {}
     }
   }
 
@@ -422,6 +438,9 @@
     audioEl.src = '';
     eqBars.classList.remove('active');
     isPlaying = false;
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.playbackState = 'paused';
+    }
     document.getElementById('mainPlayBtn').textContent = '▶ चालू करा';
     document.getElementById('statusBadge').textContent = 'बंद आहे';
   }
@@ -447,7 +466,7 @@
     document.getElementById('mainPlayBtn').textContent = '⏸ थांबवा';
     isPlaying = true;
     updateNowFavBtn();
-    updateMediaSession(ch);
+    updateMediaSession(ch, 'playing');
     requestWakeLock();
     renderList(currentList);
 
@@ -455,6 +474,9 @@
     audioEl.play().then(() => {
       document.getElementById('statusBadge').textContent = 'लाईव्ह चालू';
       eqBars.classList.add('active');
+      if ('mediaSession' in navigator) {
+        navigator.mediaSession.playbackState = 'playing';
+      }
     }).catch(() => {
       showError('ही रेडिओ लिंक बंद आहे किंवा ब्लॉक आहे. पुढील चॅनेल लावा.');
     });
@@ -464,7 +486,6 @@
     if (isPlaying) showError('ऑडिओ स्ट्रीम सुरू होताना एरर आला. पुढील चॅनेल दाबा.');
   });
 
-  // Auto-Reconnect on stall
   audioEl.addEventListener('stalled', () => {
     if (isPlaying && currentChannel) {
       setTimeout(() => {
@@ -476,7 +497,6 @@
     }
   });
 
-  // Keep-Alive check every 25 seconds
   setInterval(() => {
     if (isPlaying && currentChannel && audioEl.paused) {
       audioEl.play().catch(() => {});
@@ -529,7 +549,6 @@
     });
   }
 
-  // Deep Search: Name + Tag + Language + Countrycode India fallback
   async function deepFetchRadio(query, mode = 'search') {
     listEl.innerHTML = `<div class="empty-state">जास्तीत जास्त लाईव्ह रेडिओ चॅनेल्स स्कॅन होत आहेत...</div>`;
     resultInfo.textContent = '';
@@ -571,7 +590,6 @@
     return [];
   }
 
-  // मराठीचे जास्तीत जास्त चॅनेल्स एकाच वेळी शोधण्यासाठी
   async function fetchMaxMarathi() {
     listEl.innerHTML = `<div class="empty-state">संपूर्ण महाराष्ट्रातील जास्तीत जास्त मराठी चॅनेल्स लोड होत आहेत...</div>`;
     resultInfo.textContent = '';

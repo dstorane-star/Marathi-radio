@@ -255,7 +255,15 @@
     gap: 8px; margin-bottom: 8px; flex-wrap: wrap;
   }
   .result-info { font-size: 0.75em; color: var(--muted); padding-left: 3px; font-weight: 600; }
-  .backup-bar { display: flex; gap: 6px; }
+  .backup-bar { display: flex; gap: 6px; align-items: center; }
+  .view-counter-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: var(--wood-frame); color: var(--dial-glow);
+    border: 1px solid var(--brass); border-radius: 99px;
+    padding: 3px 9px; font-size: 0.72em; font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+  }
   .backup-btn {
     background: var(--card); color: var(--accent);
     border: 1px solid var(--border); border-radius: 8px;
@@ -418,6 +426,7 @@
     <div class="list-header-row">
       <div class="result-info" id="resultInfo"></div>
       <div class="backup-bar">
+        <span class="view-counter-badge" title="एकूण व्ह्यूज">👁 <span id="gc-views">...</span></span>
         <button class="backup-btn" onclick="exportBackup()" title="आवडत्यांचा बॅकअप घ्या">⬇ बॅकअप</button>
         <button class="backup-btn" onclick="document.getElementById('restoreFile').click()" title="बॅकअप पुन्हा रिस्टोअर करा">⬆ रिस्टोअर</button>
         <input type="file" id="restoreFile" accept=".json,application/json" style="display:none" onchange="importBackup(event)">
@@ -998,9 +1007,28 @@
     reloadCurrentTab();
   }
 
+  // GoatCounter वरून एकूण व्ह्यूज लोड करणे
+  (function loadTotalViews() {
+    const el = document.getElementById('gc-views');
+    if (!el) return;
+    fetch('https://marathi-radio.goatcounter.com/counter/' + encodeURIComponent('TOTAL') + '.json')
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (d && d.count) {
+          el.textContent = d.count + ' व्ह्यूज';
+        } else {
+          return fetch('https://marathi-radio.goatcounter.com/counter/' + encodeURIComponent(location.pathname) + '.json')
+            .then(r2 => r2.ok ? r2.json() : null)
+            .then(d2 => {
+              el.textContent = (d2 && d2.count) ? d2.count + ' व्ह्यूज' : '--';
+            });
+        }
+      })
+      .catch(() => { el.textContent = '--'; });
+  })();
+
   updateFavCount();
   switchTab('marathi', document.querySelector('.tab.active'));
 </script>
 </body>
 </html>
-```

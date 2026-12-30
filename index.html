@@ -547,3 +547,255 @@
   function playNext(resetRetry = true) {
     if (!currentList.length) return;
     const idx = currentList.findIndex(c => c.id === currentChannel?.id);
+    playChannel(currentList[(idx + 1) % currentList.length], resetRetry);
+  }
+
+  function playPrev() {
+    if (!currentList.length) return;
+    const idx = currentList.findIndex(c => c.id === currentChannel?.id);
+    playChannel(currentList[(idx - 1 + currentList.length) % currentList.length], true);
+  }
+
+  function renderList(items) {
+    resultInfo.textContent = items.length ? `एकूण ${items.length} रेडिओ चॅनेल्स (उच्च क्वालिटी नुसार क्रमवारी)` : '';
+    if (!items.length) {
+      listEl.innerHTML = `<div class="empty-state">कोणतेही चॅनेल सापडले नाही. दुसरे शहर/नाव सर्च करा किंवा '+' वरून स्वतःची लिंक जोडा.</div>`;
+      return;
+    }
+    listEl.innerHTML = '';
+    items.forEach(ch => {
+      const card = document.createElement('div');
+      card.className = 'channel-card' + (currentChannel?.id === ch.id ? ' playing' : '');
+      card.onclick = () => playChannel(ch, true);
+      const isHD = (ch.bitrate || 0) >= 128;
+      card.innerHTML = `
+        <div class="ch-avatar">🎵</div>
+        <div class="ch-info">
+          <div class="ch-title">${ch.name}</div>
+          <div class="ch-meta">
+            <span class="badge ${isHD ? 'badge-hd' : ''}">${isHD ? 'HD' : 'LIVE'}</span>
+            <span>${ch.freq || 'FM'}</span>
+            ${ch.tags ? `<span>• ${ch.tags}</span>` : ''}
+          </div>
+        </div>
+        <button class="fav-btn" title="आवडते">${isFav(ch.id) ? '❤️' : '🤍'}</button>
+      `;
+      card.querySelector('.fav-btn').onclick = (e) => toggleFav(ch, e);
+      listEl.appendChild(card);
+    });
+  }
+
+  function sortByQuality(list) {
+    return list.sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
+  }
+
+  async function deepFetchRadio(query, mode = 'search') {
+    listEl.innerHTML = `<div class="empty-state">उच्च क्वालिटीचे लाईव्ह रेडिओ चॅनेल्स स्कॅन होत आहेत...</div>`;
+    resultInfo.textContent = '';
+
+    for (const srv of API_SERVERS) {
+      try {
+        let urls = [];
+        if (mode === 'all') {
+          urls = [`${srv}/json/stations/bycountrycodeexact/IN?limit=100&hidebroken=true&order=bitrate&reverse=true`];
+        } else {
+          const enc = encodeURIComponent(query);
+          urls = [
+            `${srv}/json/stations/search?name=${enc}&limit=60&hidebroken=true&order=bitrate&reverse=true`,
+            `${srv}/json/stations/search?tag=${enc}&limit=60&hidebroken=true&order=bitrate&reverse=true`,
+            `${srv}/json/stations/search?language=${enc}&limit=60&hidebroken=true&order=bitrate&reverse=true`,
+            `${srv}/json/stations/search?state=${enc}&limit=60&hidebroken=true&order=bitrate&reverse=true`
+          ];
+        }
+
+        const results = await Promise.all(urls.map(u => fetch(u).then(r => r.ok ? r.json() : []).catch(() => [])));
+        const seen = new Set();
+        const combined = [];
+
+        results.flat().forEach(s => {
+          if (s.url_resolved && s.url_resolved.startsWith('https://') && !seen.has(s.stationuuid)) {
+            seen.add(s.stationuuid);
+            const br = parseInt(s.bitrate || 0, 10);
+            combined.push({
+              id: 'rb-' + s.stationuuid,
+              name: (s.name || 'Unknown FM').trim(),
+              url: s.url_resolved,
+              bitrate: br,
+              freq: br ? br + ' kbps' : 'FM LIVE',
+              tags: (s.state || s.language || s.country || '').slice(0, 18)
+            });
+          }
+        });
+
+        if (combined.length) return sortByQuality(combined);
+      } catch (e) {}
+    }
+    return [];
+  }
+
+  async function fetchMaharashtraLocal() {
+    listEl.innerHTML = `<div class="empty-state">महाराष्ट्रातील लोकल शहरे व जिल्ह्यांचे चॅनेल्स लोड होत आहेत...</div>`;
+    resultInfo.textContent = '';
+
+    const localKeywords = [
+      'thane', 'mumbai', 'pune', 'nashik', 'nagpur', 'kolhapur',
+      'sangli', 'satara', 'solapur', 'aurangabad', 'amravati',
+      'jalgaon', 'ratnagiri', 'nanded', 'latur', 'akola', 'ahmednagar', 'dhule'
+    ];
+
+    for (const srv of API_SERVERS) {
+      try {
+        const urls = [
+          `${srv}/json/stations/search?state=Maharashtra&limit=100&hidebroken=true&order=bitrate&reverse=true`,
+          `${srv}/json/stations/search?tag=marathi&limit=100&hidebroken=true&order=bitrate&reverse=true`
+        ];
+        localKeywords.forEach(k => {
+          urls.push(`${srv}/json/stations/search?name=${encodeURIComponent(k)}&limit=30&hidebroken=true&order=bitrate&reverse=true`);
+        });
+
+        const results = await Promise.all(
+          urls.map(u => fetch(u).then(r => r.ok ? r.json() : []).catch(() => []))
+        );
+
+        const seen = new Set();
+        const combined = [];
+
+        results.flat().forEach(s => {
+          if (s.url_resolved && s.url_resolved.startsWith('https://') && !seen.has(s.stationuuid)) {
+            seen.add(s.stationuuid);
+            const br = parseInt(s.bitrate || 0, 10);
+            combined.push({
+              id: 'rb-' + s.stationuuid,
+              name: (s.name || 'Local FM').trim(),
+              url: s.url_resolved,
+              bitrate: br,
+              freq: br ? br + ' kbps' : 'FM LIVE',
+              tags: (s.state || s.language || 'Maharashtra').slice(0, 18)
+            });
+          }
+        });
+
+        if (combined.length) return sortByQuality(combined);
+      } catch (e) {}
+    }
+    return [];
+  }
+
+  async function fetchMaxMarathi() {
+    listEl.innerHTML = `<div class="empty-state">संपूर्ण महाराष्ट्रातील उच्च क्वालिटीचे मराठी चॅनेल्स लोड होत आहेत...</div>`;
+    resultInfo.textContent = '';
+
+    const keywords = [
+      'marathi', 'akashvani', 'mumbai', 'pune', 'nagpur',
+      'nashik', 'kolhapur', 'maharashtra', 'abhang', 'vividh'
+    ];
+
+    for (const srv of API_SERVERS) {
+      try {
+        const urls = [
+          `${srv}/json/stations/search?language=marathi&limit=100&hidebroken=true&order=bitrate&reverse=true`,
+          `${srv}/json/stations/search?tag=marathi&limit=100&hidebroken=true&order=bitrate&reverse=true`,
+          `${srv}/json/stations/search?state=Maharashtra&limit=100&hidebroken=true&order=bitrate&reverse=true`
+        ];
+        keywords.forEach(k => {
+          urls.push(`${srv}/json/stations/search?name=${encodeURIComponent(k)}&limit=50&hidebroken=true&order=bitrate&reverse=true`);
+        });
+
+        const results = await Promise.all(
+          urls.map(u => fetch(u).then(r => r.ok ? r.json() : []).catch(() => []))
+        );
+
+        const seen = new Set();
+        const combined = [];
+
+        results.flat().forEach(s => {
+          if (s.url_resolved && s.url_resolved.startsWith('https://') && !seen.has(s.stationuuid)) {
+            seen.add(s.stationuuid);
+            const br = parseInt(s.bitrate || 0, 10);
+            combined.push({
+              id: 'rb-' + s.stationuuid,
+              name: (s.name || 'Marathi FM').trim(),
+              url: s.url_resolved,
+              bitrate: br,
+              freq: br ? br + ' kbps' : 'FM LIVE',
+              tags: (s.state || s.language || 'Marathi').slice(0, 18)
+            });
+          }
+        });
+
+        if (combined.length) return sortByQuality(combined);
+      } catch (e) {}
+    }
+    return [];
+  }
+
+  async function switchTab(tab, btn) {
+    currentTab = tab;
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    hideError();
+
+    if (tab === 'favorites') {
+      currentList = favorites;
+      renderList(currentList);
+    } else if (tab === 'local') {
+      const fetched = await fetchMaharashtraLocal();
+      currentList = [...customChannels, ...fetched];
+      renderList(currentList);
+    } else if (tab === 'all') {
+      const fetched = await deepFetchRadio('', 'all');
+      currentList = [...customChannels, ...fetched];
+      renderList(currentList);
+    } else if (tab === 'marathi') {
+      const fetched = await fetchMaxMarathi();
+      currentList = [...customChannels, ...fetched];
+      renderList(currentList);
+    } else {
+      const q = tab === 'hindi' ? 'hindi' : 'bhakti';
+      const fetched = await deepFetchRadio(q, 'search');
+      currentList = [...customChannels, ...fetched];
+      renderList(currentList);
+    }
+  }
+
+  function reloadCurrentTab() {
+    switchTab(currentTab, document.querySelector('.tab.active'));
+  }
+
+  async function doSearch() {
+    const q = document.getElementById('searchInput').value.trim();
+    if (!q) return reloadCurrentTab();
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    const res = await deepFetchRadio(q, 'search');
+    currentList = res;
+    renderList(res);
+  }
+
+  function quickSearch(term) {
+    document.getElementById('searchInput').value = term;
+    doSearch();
+  }
+
+  function openModal() { document.getElementById('addModal').classList.add('open'); }
+  function closeModal() { document.getElementById('addModal').classList.remove('open'); }
+
+  function saveCustomChannel() {
+    const name = document.getElementById('cName').value.trim();
+    const url = document.getElementById('cUrl').value.trim();
+    const freq = document.getElementById('cFreq').value.trim() || 'Custom FM';
+    if (!name || !url) return alert('कृपया चॅनेलचे नाव आणि लिंक दोन्ही भरा.');
+    const ch = { id: 'custom-' + Date.now(), name, url, freq, bitrate: 320, tags: 'Custom' };
+    customChannels.unshift(ch);
+    localStorage.setItem('fm_custom', JSON.stringify(customChannels));
+    closeModal();
+    document.getElementById('cName').value = '';
+    document.getElementById('cUrl').value = '';
+    document.getElementById('cFreq').value = '';
+    reloadCurrentTab();
+  }
+
+  updateFavCount();
+  switchTab('marathi', document.querySelector('.tab.active'));
+</script>
+</body>
+</html>

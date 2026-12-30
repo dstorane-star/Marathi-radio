@@ -138,6 +138,7 @@
     padding: 3px 10px; border-radius: 99px; font-size: 0.74em; font-weight: 600;
     white-space: nowrap; cursor: pointer;
   }
+  .chip:active { background: var(--accent); color: #fff; border-color: var(--accent); }
 
   .scroll-area { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 12px 60px; }
   .list-container { max-width: 720px; margin: 0 auto; }
@@ -235,6 +236,7 @@
 
     <div class="tabs">
       <button class="tab active" onclick="switchTab('marathi', this)">मराठी</button>
+      <button class="tab" onclick="switchTab('local', this)">📍 महाराष्ट्र लोकल</button>
       <button class="tab" onclick="switchTab('hindi', this)">हिंदी</button>
       <button class="tab" onclick="switchTab('devotional', this)">भक्तीगीते</button>
       <button class="tab" onclick="switchTab('all', this)">सर्व भारत</button>
@@ -242,20 +244,31 @@
     </div>
 
     <div class="search-row">
-      <input type="text" id="searchInput" placeholder="स्टेशन शोधा (उदा. Akashvani, Rainbow, Mirchi)..." onkeydown="if(event.key==='Enter') doSearch()">
+      <input type="text" id="searchInput" placeholder="शहर किंवा स्टेशन शोधा (उदा. Thane, Pune, Nashik)..." onkeydown="if(event.key==='Enter') doSearch()">
       <button class="btn-primary" onclick="doSearch()">शोधा</button>
       <button class="icon-btn" onclick="reloadCurrentTab()" title="पुन्हा स्कॅन करा">🔄</button>
     </div>
 
+    <!-- लोकल शहरांचे व लोकप्रिय शॉर्टकट चिप्स -->
     <div class="chips-row">
-      <button class="chip" onclick="quickSearch('akashvani')">आकाशवाणी (AIR)</button>
-      <button class="chip" onclick="quickSearch('vividh bharati')">विविध भारती</button>
-      <button class="chip" onclick="quickSearch('rainbow')">FM Rainbow</button>
-      <button class="chip" onclick="quickSearch('fm gold')">FM Gold</button>
-      <button class="chip" onclick="quickSearch('pune')">पुणे</button>
+      <button class="chip" onclick="quickSearch('thane')">📍 ठाणे</button>
       <button class="chip" onclick="quickSearch('mumbai')">मुंबई</button>
-      <button class="chip" onclick="quickSearch('bollywood')">बॉलीवूड</button>
-      <button class="chip" onclick="quickSearch('old')">जुनी गाणी</button>
+      <button class="chip" onclick="quickSearch('pune')">पुणे</button>
+      <button class="chip" onclick="quickSearch('nashik')">नाशिक</button>
+      <button class="chip" onclick="quickSearch('nagpur')">नागपूर</button>
+      <button class="chip" onclick="quickSearch('kolhapur')">कोल्हापूर</button>
+      <button class="chip" onclick="quickSearch('sangli')">सांगली</button>
+      <button class="chip" onclick="quickSearch('satara')">सातारा</button>
+      <button class="chip" onclick="quickSearch('solapur')">सोलापूर</button>
+      <button class="chip" onclick="quickSearch('aurangabad')">छ. संभाजीनगर</button>
+      <button class="chip" onclick="quickSearch('amravati')">अमरावती</button>
+      <button class="chip" onclick="quickSearch('jalgaon')">जळगाव</button>
+      <button class="chip" onclick="quickSearch('ratnagiri')">रत्नागिरी</button>
+      <button class="chip" onclick="quickSearch('nanded')">नांदेड</button>
+      <button class="chip" onclick="quickSearch('latur')">लातूर</button>
+      <button class="chip" onclick="quickSearch('akola')">अकोला</button>
+      <button class="chip" onclick="quickSearch('akashvani')">आकाशवाणी</button>
+      <button class="chip" onclick="quickSearch('vividh bharati')">विविध भारती</button>
     </div>
   </div>
 </div>
@@ -373,7 +386,6 @@
     } catch (err) {}
   }
 
-  // नोटिफिकेशन बारवर कायम टिकणारे Media Session API
   function updateMediaSession(ch, state = 'playing') {
     if ('mediaSession' in navigator) {
       navigator.mediaSession.metadata = new MediaMetadata({
@@ -395,7 +407,6 @@
     }
   }
 
-  // युझरने स्वतः थांबवल्यावरच Pause करा (नोटिफिकेशन गायब न होण्यासाठी src रिकामा करू नका)
   function pauseAudio() {
     clearTimeout(autoSkipTimer);
     audioEl.pause();
@@ -415,7 +426,6 @@
 
   function hideError() { document.getElementById('errorBox').classList.remove('show'); }
 
-  // चॅनेल बदलताना pause/src='' न करता थेट नवीन स्ट्रीम लोड करा (नोटिफिकेशन टिकून राहते)
   function playChannel(ch, resetRetry = true) {
     if (!ch) return;
     clearTimeout(autoSkipTimer);
@@ -431,7 +441,7 @@
     document.getElementById('mainPlayBtn').textContent = '⏸ थांबवा';
 
     updateNowFavBtn();
-    updateMediaSession(ch, 'playing'); // नेहमी playing ठेवा जेणेकरून नोटिफिकेशन गायब होणार नाही
+    updateMediaSession(ch, 'playing');
     requestWakeLock();
     renderList(currentList);
 
@@ -446,7 +456,6 @@
     });
   }
 
-  // बंद किंवा अडकलेल्या स्ट्रीमसाठी आपोआप पुढील चॅनेल लावा (नोटिफिकेशन बंद न होता)
   function handleStreamFailure(msg) {
     if (!isPlaying) return;
     showError(msg);
@@ -499,7 +508,7 @@
   function renderList(items) {
     resultInfo.textContent = items.length ? `एकूण ${items.length} रेडिओ चॅनेल्स (उच्च क्वालिटी नुसार क्रमवारी)` : '';
     if (!items.length) {
-      listEl.innerHTML = `<div class="empty-state">कोणतेही चॅनेल सापडले नाही. दुसरे नाव सर्च करा किंवा '+' वरून स्वतःची लिंक जोडा.</div>`;
+      listEl.innerHTML = `<div class="empty-state">कोणतेही चॅनेल सापडले नाही. दुसरे शहर/नाव सर्च करा किंवा '+' वरून स्वतःची लिंक जोडा.</div>`;
       return;
     }
     listEl.innerHTML = '';
@@ -543,7 +552,8 @@
           urls = [
             `${srv}/json/stations/search?name=${enc}&limit=60&hidebroken=true&order=bitrate&reverse=true`,
             `${srv}/json/stations/search?tag=${enc}&limit=60&hidebroken=true&order=bitrate&reverse=true`,
-            `${srv}/json/stations/search?language=${enc}&limit=60&hidebroken=true&order=bitrate&reverse=true`
+            `${srv}/json/stations/search?language=${enc}&limit=60&hidebroken=true&order=bitrate&reverse=true`,
+            `${srv}/json/stations/search?state=${enc}&limit=60&hidebroken=true&order=bitrate&reverse=true`
           ];
         }
 
@@ -561,7 +571,56 @@
               url: s.url_resolved,
               bitrate: br,
               freq: br ? br + ' kbps' : 'FM LIVE',
-              tags: (s.language || s.country || '').slice(0, 15)
+              tags: (s.state || s.language || s.country || '').slice(0, 18)
+            });
+          }
+        });
+
+        if (combined.length) return sortByQuality(combined);
+      } catch (e) {}
+    }
+    return [];
+  }
+
+  // संपूर्ण महाराष्ट्रातील लोकल शहरे आणि state=Maharashtra स्टेशन्स शोधण्यासाठी
+  async function fetchMaharashtraLocal() {
+    listEl.innerHTML = `<div class="empty-state">महाराष्ट्रातील लोकल शहरे व जिल्ह्यांचे चॅनेल्स लोड होत आहेत...</div>`;
+    resultInfo.textContent = '';
+
+    const localKeywords = [
+      'thane', 'mumbai', 'pune', 'nashik', 'nagpur', 'kolhapur',
+      'sangli', 'satara', 'solapur', 'aurangabad', 'amravati',
+      'jalgaon', 'ratnagiri', 'nanded', 'latur', 'akola', 'ahmednagar', 'dhule'
+    ];
+
+    for (const srv of API_SERVERS) {
+      try {
+        const urls = [
+          `${srv}/json/stations/search?state=Maharashtra&limit=100&hidebroken=true&order=bitrate&reverse=true`,
+          `${srv}/json/stations/search?tag=marathi&limit=100&hidebroken=true&order=bitrate&reverse=true`
+        ];
+        localKeywords.forEach(k => {
+          urls.push(`${srv}/json/stations/search?name=${encodeURIComponent(k)}&limit=30&hidebroken=true&order=bitrate&reverse=true`);
+        });
+
+        const results = await Promise.all(
+          urls.map(u => fetch(u).then(r => r.ok ? r.json() : []).catch(() => []))
+        );
+
+        const seen = new Set();
+        const combined = [];
+
+        results.flat().forEach(s => {
+          if (s.url_resolved && s.url_resolved.startsWith('https://') && !seen.has(s.stationuuid)) {
+            seen.add(s.stationuuid);
+            const br = parseInt(s.bitrate || 0, 10);
+            combined.push({
+              id: 'rb-' + s.stationuuid,
+              name: (s.name || 'Local FM').trim(),
+              url: s.url_resolved,
+              bitrate: br,
+              freq: br ? br + ' kbps' : 'FM LIVE',
+              tags: (s.state || s.language || 'Maharashtra').slice(0, 18)
             });
           }
         });
@@ -585,7 +644,8 @@
       try {
         const urls = [
           `${srv}/json/stations/search?language=marathi&limit=100&hidebroken=true&order=bitrate&reverse=true`,
-          `${srv}/json/stations/search?tag=marathi&limit=100&hidebroken=true&order=bitrate&reverse=true`
+          `${srv}/json/stations/search?tag=marathi&limit=100&hidebroken=true&order=bitrate&reverse=true`,
+          `${srv}/json/stations/search?state=Maharashtra&limit=100&hidebroken=true&order=bitrate&reverse=true`
         ];
         keywords.forEach(k => {
           urls.push(`${srv}/json/stations/search?name=${encodeURIComponent(k)}&limit=50&hidebroken=true&order=bitrate&reverse=true`);
@@ -608,7 +668,7 @@
               url: s.url_resolved,
               bitrate: br,
               freq: br ? br + ' kbps' : 'FM LIVE',
-              tags: (s.language || s.state || 'Marathi').slice(0, 15)
+              tags: (s.state || s.language || 'Marathi').slice(0, 18)
             });
           }
         });
@@ -627,6 +687,10 @@
 
     if (tab === 'favorites') {
       currentList = favorites;
+      renderList(currentList);
+    } else if (tab === 'local') {
+      const fetched = await fetchMaharashtraLocal();
+      currentList = [...customChannels, ...fetched];
       renderList(currentList);
     } else if (tab === 'all') {
       const fetched = await deepFetchRadio('', 'all');
